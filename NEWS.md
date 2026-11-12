@@ -1,3 +1,42 @@
+# WRite 0.3.0
+
+* Performance: simple flextables are imported directly from officer's XML,
+  avoiding an intermediate DOCX save and extraction. Tables needing officer
+  finalization (including images, links and numbered captions) retain the
+  existing import path.
+* Special characters, interpreted the same way by all the functions that insert
+  or replace text (`doc_add_paragraph()`, `bkm_insert_text()`,
+  `bkm_replace_text()`, `doc_replace_text()`, `doc_fill()`, `bkm_repeat()`,
+  `doc_mail_merge()`): `"\n"` = line break, `"\r"` = new paragraph (with the
+  properties of the current paragraph), `"\t"` = tab, `"\f"` = page break;
+  `"\r\n"` is a line break. With `html = TRUE`, `<p>...</p>` delimit paragraphs.
+* Breaking changes: in `doc_add_paragraph()`, `"\n\n"` now gives two line breaks
+  (use `"\r"` for a new paragraph); `bkm_text()` and `bkm_list()` separate
+  paragraphs with `"\r"` instead of `"\n"`.
+* `doc_add_style()`: bulleted list styles with `bullet` (predefined bullets
+  `"disc"`, `"circle"`, `"square"`, `"dash"`, `"arrow"`, `"check"` or any
+  character), `bullet_font`, `bullet_indent` (position of the bullet) and
+  `bullet_spacing` (distance between the bullet and the text). The bullet is
+  defined in the numbering part of the document (created if needed).
+* `bkm_replace_text()` accepts a vector of names (and one text or a vector of
+  texts): the bookmarks are located in a single search and filled in order.
+  `doc_fill()` uses it to fill all its bookmarks at once.
+* `bkm_delete()` with several names locates all the bookmarks in a single
+  search (faster than successive calls, same result, including for overlapping
+  or nested bookmarks).
+* Performance: the content of a bookmark is located by walking from its start
+  to its end (cost proportional to the bookmark, no longer to the document), and
+  the insertion functions, `doc_fill()` and `doc_add_paragraph(bookmark = )` no
+  longer compute the text of every bookmark of the document. `bkm_replace_text()`,
+  `bkm_text()`, `bkm_list()`, `doc_fill()` and the `bkm_insert_*()` functions are
+  much faster on large documents.
+* Performance: `doc_fill()` (and `doc_mail_merge()`) replace all the tags in a
+  single pass over the document, and the list of the parts that can contain
+  bookmarks (body, headers, footers, notes) is cached instead of being
+  recomputed at each bookmark or text search.
+* `doc_save()` writes only file entries in the archive (no directory entries),
+  like Word (requires zip >= 2.1.0).
+
 # WRite 0.2.0
 
 * First released version.
@@ -11,14 +50,7 @@
 * Templates: `doc_fill()`, `bkm_conditional()`, `bkm_repeat()`,
   `doc_mail_merge()`.
 * Cleaning: `doc_clean()` (duplicate bookmark identifiers, merging of runs).
-* Special characters, interpreted the same way by all the functions that insert
-  or replace text (`doc_add_paragraph()`, `bkm_insert_text()`,
-  `bkm_replace_text()`, `doc_replace_text()`, `doc_fill()`, `bkm_repeat()`,
-  `doc_mail_merge()`): `"\n"` = line break, `"\r"` = new paragraph (with the
-  properties of the current paragraph), `"\t"` = tab, `"\f"` = page break;
-  `"\r\n"` is a line break. With `html = TRUE`, `<p>...</p>` delimit paragraphs.
-  `bkm_text()` and `bkm_list()` separate paragraphs with `"\r"`.
-* `doc_add_paragraph()`: `html = TRUE`
+* `doc_add_paragraph()`: `"\n\n"` creates several paragraphs, `html = TRUE`
   interprets basic HTML tags, and `at_text` / `where` / `occurrence` insert the
   paragraph before, after or in place of a text of the document.
 * `html = TRUE` is also available in `bkm_insert_text()`, `bkm_replace_text()` (the
@@ -33,31 +65,8 @@
 * `doc_add_style()`: creates a Word style (paragraph or character) usable by name
   in the `style` argument of the insertion functions; `bkm_replace_text()`
   gets a `style` argument.
-* `doc_add_style()`: bulleted list styles with `bullet` (predefined bullets
-  `"disc"`, `"circle"`, `"square"`, `"dash"`, `"arrow"`, `"check"` or any
-  character), `bullet_font`, `bullet_indent` (position of the bullet) and
-  `bullet_spacing` (distance between the bullet and the text). The bullet is
-  defined in the numbering part of the document (created if needed).
 * The `bkm_*` functions now warn ("Operation ignored") instead of failing when
   the bookmark is missing or the operation is impossible; so does
   `doc_replace_text_with_flextable()` when the text is not found.
 * Package logo (`man/figures/logo.png`).
 * The `magrittr` `%>%` operator is re-exported (the native pipe `|>` works too).
-* Performance: the content of a bookmark is located by walking from its start
-  to its end (cost proportional to the bookmark, no longer to the document), and
-  the insertion functions, `doc_fill()` and `doc_add_paragraph(bookmark = )` no
-  longer compute the text of every bookmark of the document. `bkm_replace_text()`,
-  `bkm_text()`, `bkm_list()`, `doc_fill()` and the `bkm_insert_*()` functions are
-  much faster on large documents.
-* Performance: `doc_fill()` (and `doc_mail_merge()`) replace all the tags in a
-  single pass over the document, and the list of the parts that can contain
-  bookmarks (body, headers, footers, notes) is cached instead of being
-  recomputed at each bookmark or text search.
-* `doc_save()` writes only file entries in the archive (no directory entries),
-  like Word.
-* `bkm_delete()` with several names locates all the bookmarks in a single
-  search (faster than successive calls, same result, including for overlapping
-  or nested bookmarks).
-* `bkm_replace_text()` accepts a vector of names (and one text or a vector of
-  texts): the bookmarks are located in a single search and filled in order.
-  `doc_fill()` uses it to fill all its bookmarks at once.

@@ -43,6 +43,8 @@ if it contained only that text).
 The table is first produced in a temporary document by
 \code{flextable::body_add_flextable()}, then inserted like a Word document (see
 \code{\link[=bkm_insert_docx]{bkm_insert_docx()}}): formatting, images and links of the table are kept.
+Tables without content requiring officer finalization are imported directly
+from XML, without saving and reopening an intermediate \code{.docx} archive.
 The \strong{flextable} and \strong{officer} packages must be installed.
 }
 \section{Illustration}{

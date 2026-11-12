@@ -69,8 +69,8 @@ page?}
 
 \item{bullet}{Bullet of the paragraphs of the style (paragraph style only):
 a predefined name (\code{"disc"}, \code{"circle"}, \code{"square"}, \code{"dash"}, \code{"arrow"},
-\code{"check"}, see the "Bullets" section) or any character (\code{"→"},
-\code{"★"}...). \code{NULL} (default) = no bullet.}
+\code{"check"}, see the "Bullets" section) or any character (for example
+\code{"\\u2192"} for an arrow). \code{NULL} (default) = no bullet.}
 
 \item{bullet_font}{Font of the bullet (by default the font of the predefined
 bullet, or that of the text for another character).}

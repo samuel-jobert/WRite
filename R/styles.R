@@ -36,8 +36,8 @@
 #'   page?
 #' @param bullet Bullet of the paragraphs of the style (paragraph style only):
 #'   a predefined name (`"disc"`, `"circle"`, `"square"`, `"dash"`, `"arrow"`,
-#'   `"check"`, see the "Bullets" section) or any character (`"→"`,
-#'   `"★"`...). `NULL` (default) = no bullet.
+#'   `"check"`, see the "Bullets" section) or any character (for example
+#'   `"\u2192"` for an arrow). `NULL` (default) = no bullet.
 #' @param bullet_font Font of the bullet (by default the font of the predefined
 #'   bullet, or that of the text for another character).
 #' @param bullet_indent Position of the bullet from the left margin, in cm

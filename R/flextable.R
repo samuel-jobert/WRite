@@ -8,6 +8,8 @@
 #' The table is first produced in a temporary document by
 #' `flextable::body_add_flextable()`, then inserted like a Word document (see
 #' [bkm_insert_docx()]): formatting, images and links of the table are kept.
+#' Tables without content requiring officer finalization are imported directly
+#' from XML, without saving and reopening an intermediate `.docx` archive.
 #' The **flextable** and **officer** packages must be installed.
 #'
 #' @param doc WRite document object.
@@ -89,9 +91,33 @@ doc_replace_text_with_flextable <- function(doc, text, ft) {
     if (!requireNamespace(p, quietly = TRUE)) stop(sprintf("Package '%s' is required.", p), call. = FALSE)
   }
   if (!inherits(ft, "flextable")) stop("`ft` must be a flextable object.", call. = FALSE)
+  d <- flextable::body_add_flextable(officer::read_docx(), ft)
+  xml <- d$doc_obj$get()
+  pending <- .find_all(xml, "//w:body//*[@r:* or @id = ''] | //w:body//w:numPr | //w:body//w:drawing | //w:body//w:pict | //w:body//w:footnoteReference | //w:body//w:endnoteReference | //w:body//w:commentReference | //w:body//w:instrText | //w:body//w:fldSimple")
+  if (length(pending) == 0) {
+    for (attribute in c("pstlname", "tstlname")) {
+      nodes <- .find_all(xml, paste0("//*[@w:", attribute, "]"))
+      style_names <- .attr(nodes, paste0("w:", attribute))
+      ids <- match(style_names, d$styles$style_name)
+      if (anyNA(ids)) {
+        stop("Some styles can not be found in the document: ",
+             paste(unique(style_names[is.na(ids)]), collapse = ", "), call. = FALSE)
+      }
+      for (index in seq_along(nodes)) {
+        .set_attr(nodes[[index]], "w:val", d$styles$style_id[ids[index]])
+        .set_attr(nodes[[index]], paste0("w:", attribute), NULL)
+      }
+    }
+    dir <- tempfile("write_")
+    dir.create(dir)
+    file.copy(list.files(d$package_dir, full.names = TRUE, all.files = TRUE, no.. = TRUE),
+              dir, recursive = TRUE)
+    source <- .create_doc(dir, NA_character_)
+    .xml_set(source, source$main, xml)
+    return(source)
+  }
   f <- tempfile(fileext = ".docx")
   on.exit(unlink(f))
-  d <- flextable::body_add_flextable(officer::read_docx(), ft)
   print(d, target = f)
   doc_read(f)
 }
