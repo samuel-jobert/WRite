@@ -11,7 +11,10 @@ bkm_delete(
   delete_bookmark = FALSE,
   delete_paragraph = TRUE,
   whole_document = FALSE,
-  delete_row = FALSE
+  delete_row = FALSE,
+  to_name = NULL,
+  include_bounds = FALSE,
+  all_occurrences = FALSE
 )
 }
 \arguments{
@@ -41,6 +44,19 @@ the content between the markers is deleted. Ignored if
 
 \item{delete_row}{If the bookmark is in a table, delete its row (see
 Details)?}
+
+\item{to_name}{Optional final bookmark. Delete the blocks between \code{name}
+and \code{to_name}, which must belong to the same block container. The boundary
+paragraphs and their content are kept unless \code{include_bounds = TRUE}.
+Requires scalar names, \code{delete_content = TRUE}, \code{delete_paragraph = TRUE},
+\code{delete_bookmark = FALSE}, \code{delete_row = FALSE} and \code{whole_document = FALSE}.
+Missing, reversed or incompatible bounds give a warning without changes.}
+
+\item{include_bounds}{Also delete the blocks containing the two boundary
+bookmarks? Only used with \code{to_name}.}
+
+\item{all_occurrences}{Process every occurrence of each bookmark name,
+including Word text-box compatibility copies? Not used with \code{to_name}.}
 }
 \value{
 \code{doc}, invisibly.

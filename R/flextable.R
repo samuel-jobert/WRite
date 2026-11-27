@@ -19,6 +19,8 @@
 #'   `"before"` (at the start of the bookmark) or `"after"` (at the end of the
 #'   bookmark).
 #' @param keep_bookmark Keep the bookmark around the table?
+#' @param after_paragraph With `position = "after"`, insert after the whole
+#'   paragraph containing the end marker, leaving the bookmark unchanged.
 #' @return `doc`, invisibly.
 #' @section Illustration:
 #' ```
@@ -55,12 +57,14 @@
 #' }
 #' @export
 bkm_insert_flextable <- function(doc, name, ft, position = c("replace", "before", "after"),
-                                 keep_bookmark = TRUE) {
+                                 keep_bookmark = TRUE, after_paragraph = FALSE) {
   .check_doc(doc)
   position <- match.arg(position)
+  .check_flag(after_paragraph, "after_paragraph")
+  if (after_paragraph && position != "after") stop("`after_paragraph` requires position = 'after'.", call. = FALSE)
   source <- .flextable_source(ft)
   .bkm_guard(.insert_source(doc, .bkm_find(doc, name), source, position, keep_bookmark,
-                            blocks = .flextable_blocks(source)), NULL)
+                            blocks = .flextable_blocks(source), after_paragraph = after_paragraph), NULL)
   invisible(doc)
 }
 

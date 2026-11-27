@@ -1,3 +1,16 @@
+# WRite 0.3.0.9000
+
+* `bkm_delete()` can delete blocks between two bookmarks with `to_name`,
+  preserving their boundary paragraphs unless `include_bounds = TRUE`.
+* `bkm_insert_doc()`, `bkm_insert_docx()` and `bkm_insert_flextable()` support
+  `after_paragraph = TRUE` with `position = "after"`, leaving the bookmark
+  unchanged as an independent anchor before the inserted blocks.
+* `bkm_replace_text()` and `bkm_delete()` can process all occurrences of a
+  bookmark name with `all_occurrences = TRUE`, including the compatibility
+  copies of Word text boxes.
+* Block deletion no longer removes bookmark markers that have already been
+  moved out of the deleted content to preserve their bookmark.
+
 # WRite 0.3.0
 
 * Performance: simple flextables are imported directly from officer's XML,

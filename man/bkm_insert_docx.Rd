@@ -10,7 +10,8 @@ bkm_insert_docx(
   name,
   file,
   position = c("replace", "before", "after"),
-  keep_bookmark = TRUE
+  keep_bookmark = TRUE,
+  after_paragraph = FALSE
 )
 
 bkm_insert_doc(
@@ -18,7 +19,8 @@ bkm_insert_doc(
   name,
   source,
   position = c("replace", "before", "after"),
-  keep_bookmark = TRUE
+  keep_bookmark = TRUE,
+  after_paragraph = FALSE
 )
 }
 \arguments{
@@ -33,6 +35,10 @@ bkm_insert_doc(
 bookmark).}
 
 \item{keep_bookmark}{Keep the bookmark around the inserted content?}
+
+\item{after_paragraph}{With \code{position = "after"}, insert after the whole
+paragraph containing the end marker, leaving the bookmark unchanged.
+Useful for keeping an independent anchor before inserted blocks.}
 
 \item{source}{WRite document object to insert.}
 }

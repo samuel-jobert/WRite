@@ -10,7 +10,8 @@ bkm_insert_flextable(
   name,
   ft,
   position = c("replace", "before", "after"),
-  keep_bookmark = TRUE
+  keep_bookmark = TRUE,
+  after_paragraph = FALSE
 )
 
 doc_replace_text_with_flextable(doc, text, ft)
@@ -27,6 +28,9 @@ doc_replace_text_with_flextable(doc, text, ft)
 bookmark).}
 
 \item{keep_bookmark}{Keep the bookmark around the table?}
+
+\item{after_paragraph}{With \code{position = "after"}, insert after the whole
+paragraph containing the end marker, leaving the bookmark unchanged.}
 
 \item{text}{Text to replace with the table (literal search, case-sensitive).}
 }

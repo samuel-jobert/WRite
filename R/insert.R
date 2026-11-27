@@ -31,6 +31,9 @@
 #'   `"before"` (at the start of the bookmark) or `"after"` (at the end of the
 #'   bookmark).
 #' @param keep_bookmark Keep the bookmark around the inserted content?
+#' @param after_paragraph With `position = "after"`, insert after the whole
+#'   paragraph containing the end marker, leaving the bookmark unchanged.
+#'   Useful for keeping an independent anchor before inserted blocks.
 #' @return `doc`, invisibly.
 #' @section Illustration:
 #' ```
@@ -75,25 +78,30 @@
 #' bkm_list(doc3)$name   # "source_bookmark" and "source_bookmark_1"
 #' @export
 bkm_insert_docx <- function(doc, name, file, position = c("replace", "before", "after"),
-                            keep_bookmark = TRUE) {
+                            keep_bookmark = TRUE, after_paragraph = FALSE) {
   source <- doc_read(file)
-  bkm_insert_doc(doc, name, source, position = position, keep_bookmark = keep_bookmark)
+  bkm_insert_doc(doc, name, source, position = position, keep_bookmark = keep_bookmark,
+                 after_paragraph = after_paragraph)
 }
 
 #' @rdname bkm_insert_docx
 #' @export
 bkm_insert_doc <- function(doc, name, source, position = c("replace", "before", "after"),
-                           keep_bookmark = TRUE) {
+                           keep_bookmark = TRUE, after_paragraph = FALSE) {
   .check_doc(doc)
   .check_doc(source)
   position <- match.arg(position)
   if (identical(doc, source)) source <- doc_copy(source)
-  .bkm_guard(.insert_source(doc, .bkm_find(doc, name), source, position, keep_bookmark), NULL)
+  .check_flag(after_paragraph, "after_paragraph")
+  if (after_paragraph && position != "after") stop("`after_paragraph` requires position = 'after'.", call. = FALSE)
+  .bkm_guard(.insert_source(doc, .bkm_find(doc, name), source, position, keep_bookmark,
+                            after_paragraph = after_paragraph), NULL)
   invisible(doc)
 }
 
 # Inserts on bookmark `bkm` the blocks of the body of `source` (all except sectPr if `blocks` is NULL).
-.insert_source <- function(doc, bkm, source, position, keep_bookmark, blocks = NULL) {
+.insert_source <- function(doc, bkm, source, position, keep_bookmark, blocks = NULL,
+                           after_paragraph = FALSE) {
   ctx <- new.env(parent = emptyenv())
   ctx$bkm_max <- .bookmark_max_id(doc)
   ctx$bkm_names <- .bkm_names(doc)
@@ -107,7 +115,12 @@ bkm_insert_doc <- function(doc, name, source, position = c("replace", "before", 
   if (is.null(blocks)) blocks <- .find_all(x_src, "/w:document/w:body/*[not(self::w:sectPr)]")
 
   if (position == "replace") .empty_range(bkm)
-  res <- .insert_blocks(bkm, blocks, position)
+  res <- if (after_paragraph) {
+    anchor <- .or(.paragraph_of(bkm$end), bkm$end)
+    list(ins = .copy_sequence(anchor, "after", blocks), p = NULL, p2 = NULL)
+  } else {
+    .insert_blocks(bkm, blocks, position)
+  }
   ins <- res$ins
   if (length(ins) > 0) {
     groups <- list(list(src = source$main, dst = bkm$part, nodes = ins))

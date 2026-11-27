@@ -18,6 +18,23 @@
 }
 
 # Locates several bookmarks with one search per part (same rules as .bkm_find()).
+.bkm_occurrences <- function(doc, name) {
+  result <- list()
+  for (part in .content_parts(doc)) {
+    xml <- .xml(doc, part)
+    starts <- .find_all(xml, sprintf("//w:bookmarkStart[@w:name=%s]", .xpath_string(name)))
+    for (start in starts) {
+      id <- .attr(start, "w:id")
+      end <- .find1(start, sprintf("following::w:bookmarkEnd[@w:id=%s]", .xpath_string(id)))
+      if (.is_missing(end)) stop(sprintf("The end of bookmark '%s' was not found (corrupted document?).", name), call. = FALSE)
+      result[[length(result) + 1L]] <- list(part = part, xml = xml, start = start, end = end, id = id)
+    }
+  }
+  if (length(result) == 0L) stop(sprintf("Bookmark '%s' not found.", name), call. = FALSE)
+  result
+}
+
+# Locates several bookmarks with one search per part (same rules as .bkm_find()).
 # Returns a named list: a bookmark as in .bkm_find(), or the error message.
 .bkm_find_all <- function(doc, names) {
   if (length(names) == 1) {
@@ -343,6 +360,16 @@ bkm_text <- function(doc, name) {
 #'   (no content is deleted; the other arguments are ignored)?
 #' @param delete_row If the bookmark is in a table, delete its row (see
 #'   Details)?
+#' @param to_name Optional final bookmark. Delete the blocks between `name`
+#'   and `to_name`, which must belong to the same block container. The boundary
+#'   paragraphs and their content are kept unless `include_bounds = TRUE`.
+#'   Requires scalar names, `delete_content = TRUE`, `delete_paragraph = TRUE`,
+#'   `delete_bookmark = FALSE`, `delete_row = FALSE` and `whole_document = FALSE`.
+#'   Missing, reversed or incompatible bounds give a warning without changes.
+#' @param include_bounds Also delete the blocks containing the two boundary
+#'   bookmarks? Only used with `to_name`.
+#' @param all_occurrences Process every occurrence of each bookmark name,
+#'   including Word text-box compatibility copies? Not used with `to_name`.
 #' @return `doc`, invisibly.
 #' @section Illustration:
 #' ```
@@ -380,13 +407,27 @@ bkm_text <- function(doc, name) {
 #' nrow(bkm_list(doc))   # 0
 #' @export
 bkm_delete <- function(doc, name = NULL, delete_content = TRUE, delete_bookmark = FALSE,
-                       delete_paragraph = TRUE, whole_document = FALSE, delete_row = FALSE) {
+                       delete_paragraph = TRUE, whole_document = FALSE, delete_row = FALSE,
+                       to_name = NULL, include_bounds = FALSE, all_occurrences = FALSE) {
   .check_doc(doc)
   .check_flag(delete_content, "delete_content")
   .check_flag(delete_bookmark, "delete_bookmark")
   .check_flag(delete_paragraph, "delete_paragraph")
   .check_flag(whole_document, "whole_document")
   .check_flag(delete_row, "delete_row")
+  .check_flag(include_bounds, "include_bounds")
+  .check_flag(all_occurrences, "all_occurrences")
+  if (!is.null(to_name)) {
+    if (!is.character(name) || length(name) != 1L || is.na(name) || !nzchar(name) ||
+        !is.character(to_name) || length(to_name) != 1L || is.na(to_name) || !nzchar(to_name)) {
+      stop("`name` and `to_name` must be single bookmark names.", call. = FALSE)
+    }
+    if (!delete_content || !delete_paragraph || delete_bookmark || delete_row || whole_document || all_occurrences) {
+      stop("Between bookmarks, only `include_bounds` can modify the deletion mode.", call. = FALSE)
+    }
+    .bkm_guard(.delete_between(doc, name, to_name, include_bounds), NULL)
+    return(invisible(doc))
+  }
   if (whole_document) {
     for (p in .content_parts(doc)) {
       xml2::xml_remove(.find_all(.xml(doc, p), "//w:bookmarkStart | //w:bookmarkEnd"))
@@ -395,6 +436,19 @@ bkm_delete <- function(doc, name = NULL, delete_content = TRUE, delete_bookmark 
   }
   if (!is.character(name) || length(name) < 1 || anyNA(name) || !all(nzchar(name))) {
     stop("`name` must be a bookmark name (or a vector of names).", call. = FALSE)
+  }
+  if (all_occurrences) {
+    for (bookmark_name in unique(name)) {
+      .bkm_guard({
+        matches <- .bkm_occurrences(doc, bookmark_name)
+        for (bookmark in matches) {
+          if (.attached(bookmark$start) && .attached(bookmark$end)) {
+            .delete_one(bookmark, delete_content, delete_bookmark, delete_paragraph, delete_row)
+          }
+        }
+      }, NULL)
+    }
+    return(invisible(doc))
   }
   names_u <- unique(name)
   found <- .bkm_find_all(doc, names_u)
@@ -408,6 +462,45 @@ bkm_delete <- function(doc, name = NULL, delete_content = TRUE, delete_bookmark 
       }
       .delete_one(bkm, delete_content, delete_bookmark, delete_paragraph, delete_row)
     }, error = function(e) warning(sprintf("%s Bookmark ignored.", conditionMessage(e)), call. = FALSE))
+  }
+  invisible(doc)
+}
+
+.delete_between <- function(doc, name, to_name, include_bounds) {
+  first <- .bkm_find(doc, name)
+  last <- .bkm_find(doc, to_name)
+  if (name == to_name || first$part != last$part) {
+    stop("The boundary bookmarks must be distinct and in the same document part.", call. = FALSE)
+  }
+  first_node <- if (include_bounds) first$start else first$end
+  last_node <- if (include_bounds) last$end else last$start
+  first_block <- .or(.paragraph_of(first_node), first_node)
+  last_block <- .or(.paragraph_of(last_node), last_node)
+  container <- xml2::xml_parent(first_block)
+  if (!identical(container, xml2::xml_parent(last_block)) ||
+      !.name(container) %in% c("w:body", "w:tc", "w:txbxContent", "w:hdr", "w:ftr", "w:footnote", "w:endnote")) {
+    stop("The boundary bookmarks must belong to the same block container.", call. = FALSE)
+  }
+  blocks <- as.list(xml2::xml_children(container))
+  first_index <- which(vapply(blocks, identical, logical(1), first_block))
+  last_index <- which(vapply(blocks, identical, logical(1), last_block))
+  if (length(first_index) != 1L || length(last_index) != 1L || first_index >= last_index) {
+    stop("The boundary bookmarks must be in increasing block order.", call. = FALSE)
+  }
+  from <- first_index + if (include_bounds) 0L else 1L
+  to <- last_index - if (include_bounds) 0L else 1L
+  if (from > to) return(invisible(doc))
+  deleted <- blocks[seq.int(from, to)]
+  if (any(vapply(deleted, function(node) {
+    .count(node, "count(descendant-or-self::w:sectPr)") > 0
+  }, logical(1)))) {
+    stop("A document section cannot be deleted between bookmarks.", call. = FALSE)
+  }
+  .remove_elements(deleted, NA_character_)
+  if (include_bounds) {
+    for (marker in list(first$start, first$end, last$start, last$end)) {
+      if (.attached(marker)) xml2::xml_remove(marker)
+    }
   }
   invisible(doc)
 }
@@ -536,6 +629,8 @@ bkm_delete <- function(doc, name = NULL, delete_content = TRUE, delete_bookmark 
 #' @param style Style of the document (identifier or name, see
 #'   [doc_add_style()]). A character style is applied to the new text; a
 #'   paragraph style to the paragraph(s) containing it.
+#' @param all_occurrences Process every occurrence of each bookmark name,
+#'   including Word text-box compatibility copies?
 #' @return `doc`, invisibly.
 #' @inheritSection doc_add_paragraph Special characters
 #' @section Illustration:
@@ -575,10 +670,31 @@ bkm_delete <- function(doc, name = NULL, delete_content = TRUE, delete_bookmark 
 #' doc_text(doc4)
 #' @export
 bkm_replace_text <- function(doc, name, text, keep_bookmark = TRUE, html = FALSE,
-                             style = NULL) {
+                             style = NULL, all_occurrences = FALSE) {
   .check_doc(doc)
   .check_flag(html, "html")
+  .check_flag(all_occurrences, "all_occurrences")
   st <- .resolve_style(doc, style)
+  if (all_occurrences) {
+    if (!is.character(name) || length(name) < 1 || anyNA(name) || !all(nzchar(name))) {
+      stop("`name` must be a bookmark name (or a vector of names).", call. = FALSE)
+    }
+    if (length(name) > 1L && !length(text) %in% c(1L, length(name))) {
+      stop("`text` must be a string or a vector of the same length as `name`.", call. = FALSE)
+    }
+    values <- if (length(name) == 1L) list(text) else as.list(rep_len(text, length(name)))
+    for (index in seq_along(name)) {
+      .bkm_guard({
+        matches <- .bkm_occurrences(doc, name[index])
+        for (bookmark in matches) {
+          if (.attached(bookmark$start) && .attached(bookmark$end)) {
+            .replace_bkm_text(bookmark, values[[index]], keep_bookmark, html, st)
+          }
+        }
+      }, NULL)
+    }
+    return(invisible(doc))
+  }
   if (length(name) == 1) {
     .bkm_guard(.replace_bkm_text(.bkm_find(doc, name), text, keep_bookmark, html, st), NULL)
     return(invisible(doc))

@@ -440,7 +440,11 @@ doc_mail_merge <- function(template, data, dir, file_name = "document_{.row}.doc
     .move(m, ref, "after")
     ref <- m
   }
-  for (el in elements) xml2::xml_remove(el)
+  for (el in elements) {
+    if (!.name(el) %in% c("w:bookmarkStart", "w:bookmarkEnd") || identical(.attr(el, "w:id"), id)) {
+      xml2::xml_remove(el)
+    }
+  }
   if (.name(parent) == "w:tc" && .count(parent, "count(w:p)") == 0) .add(parent, "w:p")
   invisible()
 }

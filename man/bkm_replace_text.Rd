@@ -10,7 +10,8 @@ bkm_replace_text(
   text,
   keep_bookmark = TRUE,
   html = FALSE,
-  style = NULL
+  style = NULL,
+  all_occurrences = FALSE
 )
 }
 \arguments{
@@ -32,6 +33,9 @@ added to the kept formatting.}
 \item{style}{Style of the document (identifier or name, see
 \code{\link[=doc_add_style]{doc_add_style()}}). A character style is applied to the new text; a
 paragraph style to the paragraph(s) containing it.}
+
+\item{all_occurrences}{Process every occurrence of each bookmark name,
+including Word text-box compatibility copies?}
 }
 \value{
 \code{doc}, invisibly.

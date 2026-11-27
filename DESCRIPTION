@@ -1,7 +1,7 @@
 Package: WRite
 Type: Package
 Title: Manipulate Word Documents
-Version: 0.3.0
+Version: 0.3.0.9000
 Authors@R: person("Samuel", "JOBERT", email = "samuel.jobert@gmail.com", role = c("aut", "cre"))
 Description: Opens, creates, transforms and saves Word documents (.docx) by
     directly manipulating their XML: bookmark management (deletion, text

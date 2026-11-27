@@ -3,10 +3,115 @@ r_xml <- function(t, rpr = "") sprintf('<w:r>%s<w:t xml:space="preserve">%s</w:t
 s_xml <- function(id, name) sprintf('<w:bookmarkStart w:id="%s" w:name="%s"/>', id, name)
 e_xml <- function(id) sprintf('<w:bookmarkEnd w:id="%s"/>', id)
 
+test_that("bkm_delete removes blocks between bookmarks and preserves their paragraphs", {
+  first <- p_xml(s_xml(1, "first"), r_xml("Start"), e_xml(1))
+  last <- p_xml(s_xml(2, "last"), r_xml("End"), e_xml(2))
+  table <- paste0("<w:tbl><w:tr><w:tc>", p_xml(r_xml("Old table")), "</w:tc></w:tr></w:tbl>")
+  doc <- doc_from_xml(paste0(first, table, p_xml(r_xml("Old paragraph")), last))
+  bkm_delete(doc, "first", to_name = "last")
+  expect_equal(doc_text(doc), c("Start", "End"))
+  expect_equal(bkm_list(doc)$name, c("first", "last"))
+  expect_false(grepl("w:tbl", body_xml(doc), fixed = TRUE))
+  expect_equal(doc_text(round_trip(doc)), c("Start", "End"))
+  expect_silent(bkm_delete(doc, "first", to_name = "last"))
+  bkm_delete(doc, "first", to_name = "last", include_bounds = TRUE)
+  expect_equal(nrow(bkm_list(doc)), 0L)
+})
+
+test_that("bkm_delete validates interval bounds before changing the document", {
+  doc <- doc_from_xml(paste0(
+    p_xml(s_xml(1, "first"), r_xml("Start"), e_xml(1)),
+    p_xml(r_xml("Keep")),
+    p_xml(s_xml(2, "last"), r_xml("End"), e_xml(2))))
+  before <- body_xml(doc)
+  expect_warning(bkm_delete(doc, "last", to_name = "first"), "order")
+  expect_identical(body_xml(doc), before)
+  expect_warning(bkm_delete(doc, "first", to_name = "missing"), "not found")
+  expect_identical(body_xml(doc), before)
+  expect_error(bkm_delete(doc, "first", to_name = "last", delete_content = FALSE), "mode")
+})
+
+test_that("paragraph insertion leaves anchors reusable by interval deletion", {
+  doc <- doc_from_xml(paste0(
+    p_xml(s_xml(1, "first"), r_xml("Start"), e_xml(1)),
+    p_xml(s_xml(2, "last"), r_xml("End"), e_xml(2))))
+  source <- doc_new() |> doc_add_paragraph("Inserted")
+  bkm_insert_doc(doc, "first", source, position = "after", after_paragraph = TRUE)
+  expect_equal(bkm_text(doc, "first"), "Start")
+  expect_equal(doc_text(doc), c("Start", "Inserted", "End"))
+  bkm_delete(doc, "first", to_name = "last")
+  expect_equal(doc_text(round_trip(doc)), c("Start", "End"))
+  expect_error(bkm_insert_doc(doc, "first", source, after_paragraph = TRUE), "position")
+})
+
+test_that("interval deletion preserves nested and overlapping bookmark pairs", {
+  doc <- doc_from_xml(paste0(
+    p_xml(s_xml(3, "overlap"), r_xml("Before")),
+    p_xml(s_xml(1, "first"), r_xml("Start"), e_xml(1)),
+    p_xml(e_xml(3), s_xml(4, "inner"), r_xml("Removed"), e_xml(4)),
+    p_xml(s_xml(2, "last"), r_xml("End"), e_xml(2))))
+  bkm_delete(doc, "first", to_name = "last")
+  expect_false(grepl("Removed", body_xml(doc), fixed = TRUE))
+  expect_setequal(bkm_list(round_trip(doc))$name, c("first", "last", "overlap", "inner"))
+  expect_false(anyNA(bkm_list(doc)$text))
+})
+
+test_that("interval deletion supports cells and text boxes without crossing containers", {
+  content <- paste0(
+    p_xml(s_xml(1, "first"), r_xml("Start"), e_xml(1)),
+    p_xml(r_xml("Removed")),
+    p_xml(s_xml(2, "last"), r_xml("End"), e_xml(2)))
+  for (wrapper in list(c("<w:tbl><w:tr><w:tc>", "</w:tc></w:tr></w:tbl>"),
+                       c("<w:p><w:r><w:txbxContent>", "</w:txbxContent></w:r></w:p>"))) {
+    doc <- doc_from_xml(paste0(wrapper[1], content, wrapper[2]))
+    bkm_delete(doc, "first", to_name = "last")
+    expect_false(grepl("Removed", body_xml(doc), fixed = TRUE))
+    expect_setequal(bkm_list(round_trip(doc))$name, c("first", "last"))
+  }
+  doc <- doc_from_xml(paste0(
+    "<w:tbl><w:tr><w:tc>", p_xml(s_xml(1, "first"), r_xml("Start"), e_xml(1)),
+    "</w:tc><w:tc>", p_xml(s_xml(2, "last"), r_xml("End"), e_xml(2)),
+    "</w:tc></w:tr></w:tbl>"))
+  before <- body_xml(doc)
+  expect_warning(bkm_delete(doc, "first", to_name = "last"), "container")
+  expect_identical(body_xml(doc), before)
+})
+
+test_that("interval deletion refuses to remove section properties", {
+  doc <- doc_from_xml(paste0(
+    p_xml(s_xml(1, "first"), r_xml("Start"), e_xml(1)),
+    "<w:p><w:pPr><w:sectPr/></w:pPr></w:p>",
+    p_xml(s_xml(2, "last"), r_xml("End"), e_xml(2))))
+  before <- body_xml(doc)
+  expect_warning(bkm_delete(doc, "first", to_name = "last"), "section")
+  expect_identical(body_xml(doc), before)
+})
+
 test_that("bkm_delete removes the markers without touching the text", {
   doc <- doc_read(word_path("example.docx")) |> bkm_delete("my_bookmark", delete_content = FALSE, delete_bookmark = TRUE)
   expect_false("my_bookmark" %in% bkm_list(doc)$name)
   expect_match(body_xml(doc), "Middle", fixed = TRUE)
+})
+
+test_that("block deletion preserves a relocated marker that was itself a block", {
+  doc <- doc_from_xml(paste0(
+    p_xml(s_xml(1, "deleted"), s_xml(2, "preserved"), r_xml("Removed")),
+    e_xml(2), e_xml(1)))
+  bkm_delete(doc, "deleted")
+  expect_equal(bkm_list(doc)$name, "preserved")
+  expect_equal(bkm_list(doc)$text, "")
+  expect_equal(bkm_list(round_trip(doc))$text, "")
+})
+
+test_that("all_occurrences updates and removes duplicate named bookmarks", {
+  doc <- doc_from_xml(paste0(
+    p_xml(s_xml(1, "copy"), r_xml("Modern"), e_xml(1)),
+    p_xml(s_xml(2, "copy"), r_xml("Fallback"), e_xml(2))))
+  expect_silent(bkm_replace_text(doc, "copy", "Updated", all_occurrences = TRUE))
+  expect_equal(bkm_list(doc)$text, rep("Updated", 2))
+  expect_equal(bkm_list(round_trip(doc))$text, rep("Updated", 2))
+  expect_silent(bkm_delete(doc, "copy", all_occurrences = TRUE))
+  expect_equal(nrow(bkm_list(doc)), 0L)
 })
 
 test_that("bkm_delete with content keeps the end of a preceding bookmark", {
