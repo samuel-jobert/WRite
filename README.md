@@ -42,7 +42,12 @@ example(bkm_repeat)         # run the examples of one function
 
 The examples use the documents shipped with the package
 (`write_example("example")`, `"to_insert"`, `"complex"`) and `doc_text()` to
-display the result.
+display the result. The repository also contains [standalone, reproducible
+examples](examples/README.md), with shared Word templates in
+[`examples/templates/`](examples/templates/).
+
+Run an example from the repository root with, for example,
+`Rscript examples/bkm_repeat/run.R`.
 
 ## Principle
 
@@ -67,46 +72,79 @@ modifying function changes the object and returns it invisibly, so calls can be
 chained with `|>` or `%>%` (the latter is re-exported by WRite: no need to load
 magrittr). After `bkm_delete(doc, "x")`, `doc` is already modified even without
 reassignment. To work on an independent copy, use `doc_copy()`.
+See the [`%>%` example](examples/pipe/run.R) for chaining with the re-exported
+magrittr pipe.
 
 ## Functions
 
 ### Documents
 
-| Function | Purpose |
-|---|---|
-| `doc_read(path)` | Opens a `.docx` file. |
-| `doc_new()` | Creates a blank document (A4, styles `Normal`, `Heading1` to `Heading3`). |
-| `doc_add_paragraph(doc, text, ..., style, bookmark, keep_with_previous, keep_lines_together, html, at_text, where, occurrence)` | Adds a paragraph at the end of the document (or next to a text), optionally wrapped in a bookmark. |
-| `doc_add_page_break(doc)` | Appends a page break at the end of the document. |
-| `doc_copy(doc)` | Independent copy of a document. |
-| `doc_text(doc, keep_empty = FALSE)` | Text of each paragraph (quick check of a result). |
-| `write_example(name)` | Path of an example document shipped with the package. |
-| `doc_save(doc, path)` | Writes the document (an existing file is overwritten). |
-| `doc_add_style(doc, name, font, size, bold, italic, underline, strike, color, align, spacing_before, spacing_after, line_spacing, indent_left, indent_right, indent_first_line, keep_with_next, keep_lines_together, bullet, bullet_font, bullet_indent, bullet_spacing, type, based_on, overwrite)` | Creates a real Word style (units: points, cm, line spacing as a multiple), usable with `style = "name"` in `doc_add_paragraph()`, `bkm_insert_text()` and `bkm_replace_text()`. `bullet` makes a bulleted list style (`"disc"`, `"circle"`, `"square"`, `"dash"`, `"arrow"`, `"check"` or any character), with `bullet_indent` (position of the bullet) and `bullet_spacing` (distance to the text), in cm. Word has no "keep with previous" in a style: use `keep_with_previous` of the insertion functions. |
-| `doc_clean(doc, bookmark_ids = TRUE, merge_runs = TRUE, spelling = FALSE, comments = FALSE, revisions = FALSE, all = FALSE)` | Cleaning (see below). |
-| `doc_replace_text(doc, text, replacement, regex, ignore_case, html)` | Replaces one or several texts throughout the document (see below). |
-| `doc_replace_text_with_flextable(doc, text, ft)` | Replaces each occurrence of a text with a flextable. |
-| `doc_fill(doc, values, tags, bookmarks, warn)` | Fills bookmarks and `{{name}}` tags from a named list. |
-| `doc_mail_merge(template, data, dir, file_name, process, ...)` | Produces one document per row of a `data.frame`. |
+| Function | Purpose | Example |
+|---|---|---|
+| `doc_read(path)` | Opens a `.docx` file. | [Run](examples/doc_read/run.R) |
+| `doc_new()` | Creates a blank document (A4, styles `Normal`, `Heading1` to `Heading3`). | [Run](examples/doc_new/run.R) |
+| `doc_add_paragraph(doc, text, ..., style, bookmark, keep_with_previous, keep_lines_together, html, at_text, where, occurrence)` | Adds a paragraph at the end of the document (or next to a text), optionally wrapped in a bookmark. | [Run](examples/doc_add_paragraph/run.R) |
+| `doc_add_page_break(doc)` | Appends a page break at the end of the document. | [Run](examples/doc_add_page_break/run.R) |
+| `doc_copy(doc)` | Independent copy of a document. | [Run](examples/doc_copy/run.R) |
+| `doc_text(doc, keep_empty = FALSE)` | Text of each paragraph (quick check of a result). | [Run](examples/doc_text/run.R) |
+| `write_example(name)` | Path of an example document shipped with the package. | [Run](examples/write_example/run.R) |
+| `doc_save(doc, path)` | Writes the document (an existing file is overwritten). | [Run](examples/doc_save/run.R) |
+| `doc_add_style(doc, name, font, size, bold, italic, underline, strike, color, align, spacing_before, spacing_after, line_spacing, indent_left, indent_right, indent_first_line, keep_with_next, keep_lines_together, bullet, bullet_font, bullet_indent, bullet_spacing, type, based_on, overwrite)` | Creates a real Word style (units: points, cm, line spacing as a multiple), usable with `style = "name"` in `doc_add_paragraph()`, `bkm_insert_text()` and `bkm_replace_text()`. `bullet` makes a bulleted list style (`"disc"`, `"circle"`, `"square"`, `"dash"`, `"arrow"`, `"check"` or any character), with `bullet_indent` (position of the bullet) and `bullet_spacing` (distance to the text), in cm. Word has no "keep with previous" in a style: use `keep_with_previous` of the insertion functions. | [Run](examples/doc_add_style/run.R) |
+| `doc_clean(doc, bookmark_ids = TRUE, merge_runs = TRUE, spelling = FALSE, comments = FALSE, revisions = FALSE, all = FALSE, remove_empty_textboxes = FALSE)` | Cleaning (see below). | [Run](examples/doc_clean/run.R) |
+| `doc_convert_textboxes(doc, pages = NULL, output = NULL, remove_empty_textboxes = FALSE)` | Converts supported simple text boxes to normal text in an unbordered table; reports boxes left unchanged. | [Run](examples/doc_convert_textboxes/run.R) |
+| `doc_replace_text(doc, text, replacement, regex, ignore_case, html)` | Replaces one or several texts throughout the document (see below). | [Run](examples/doc_replace_text/run.R) |
+| `doc_replace_text_with_flextable(doc, text, ft)` | Replaces each occurrence of a text with a flextable. | [Run](examples/doc_replace_text_with_flextable/run.R) |
+| `doc_fill(doc, values, tags, bookmarks, warn)` | Fills bookmarks and `{{name}}` tags from a named list. | [Run](examples/doc_fill/run.R) |
+| `doc_mail_merge(template, data, dir, file_name, process, ...)` | Produces one document per row of a `data.frame`. | [Run](examples/doc_mail_merge/run.R) |
 
 ### Bookmarks
 
-| Function | Purpose |
-|---|---|
-| `bkm_list(doc)` | `data.frame` of bookmarks: `name`, `id`, `part`, `text`. |
-| `bkm_text(doc, name)` | Text contained in a bookmark. |
-| `bkm_delete(doc, name, delete_content = TRUE, delete_bookmark = FALSE, delete_paragraph = TRUE, whole_document = FALSE, delete_row = FALSE)` | Deletes the paragraph(s) containing one or several bookmarks (or only their content with `delete_paragraph = FALSE`), optionally the bookmark itself (or all the bookmarks of the document), or the table row containing it. |
-| `bkm_replace_text(doc, name, text, keep_bookmark = TRUE, html = FALSE, style)` | Replaces the content while keeping the existing formatting. |
-| `bkm_insert_text(doc, name, text, position, bold, italic, underline, size, font, style, keep_bookmark, keep_with_previous, keep_lines_together, html)` | Inserts formatted text. |
-| `bkm_insert_page_break(doc, name, position, keep_bookmark)` | Inserts a page break. |
-| `bkm_insert_docx(doc, name, file, position, keep_bookmark)` | Inserts the content of a `.docx` file. |
-| `bkm_insert_doc(doc, name, source, position, keep_bookmark)` | Inserts the content of a WRite document object. |
-| `bkm_insert_image(doc, name, image, width, height, position, alt_text, keep_bookmark)` | Inserts an image (replaces the bookmark content by default). |
-| `bkm_insert_flextable(doc, name, ft, position, keep_bookmark)` | Inserts a flextable. |
-| `bkm_conditional(doc, name, condition, keep_bookmark)` | Keeps or removes a block depending on a condition. |
-| `bkm_repeat(doc, name, data, tags, keep_bookmark)` | Repeats a block (paragraphs or table rows) for each row of a `data.frame`. |
+| Function | Purpose | Example |
+|---|---|---|
+| `bkm_list(doc)` | `data.frame` of bookmarks: `name`, `id`, `part`, `text`. | [Run](examples/bkm_list/run.R) |
+| `bkm_text(doc, name)` | Text contained in a bookmark. | [Run](examples/bkm_text/run.R) |
+| `bkm_delete(doc, name, delete_content = TRUE, delete_bookmark = FALSE, delete_paragraph = TRUE, whole_document = FALSE, delete_row = FALSE)` | Deletes the paragraph(s) containing one or several bookmarks (or only their content with `delete_paragraph = FALSE`), optionally the bookmark itself (or all the bookmarks of the document), or the table row containing it. | [Run](examples/bkm_delete/run.R) |
+| `bkm_replace_text(doc, name, text, keep_bookmark = TRUE, html = FALSE, style)` | Replaces the content while keeping the existing formatting. | [Run](examples/bkm_replace_text/run.R) |
+| `bkm_insert_text(doc, name, text, position, bold, italic, underline, size, font, style, keep_bookmark, keep_with_previous, keep_lines_together, html)` | Inserts formatted text. | [Run](examples/bkm_insert_text/run.R) |
+| `bkm_insert_page_break(doc, name, position, keep_bookmark)` | Inserts a page break. | [Run](examples/bkm_insert_page_break/run.R) |
+| `bkm_insert_docx(doc, name, file, position, keep_bookmark)` | Inserts the content of a `.docx` file. | [Run](examples/bkm_insert_docx/run.R) |
+| `bkm_insert_doc(doc, name, source, position, keep_bookmark)` | Inserts the content of a WRite document object. | [Run](examples/bkm_insert_doc/run.R) |
+| `bkm_insert_image(doc, name, image, width, height, position, alt_text, keep_bookmark)` | Inserts an image (replaces the bookmark content by default). | [Run](examples/bkm_insert_image/run.R) |
+| `bkm_insert_flextable(doc, name, ft, position, keep_bookmark)` | Inserts a flextable. | [Run](examples/bkm_insert_flextable/run.R) |
+| `bkm_conditional(doc, name, condition, keep_bookmark)` | Keeps or removes a block depending on a condition. | [Run](examples/bkm_conditional/run.R) |
+| `bkm_repeat(doc, name, data, tags, keep_bookmark)` | Repeats a block (paragraphs or table rows) for each row of a `data.frame`. | [Run](examples/bkm_repeat/run.R) |
 
 Bookmarks are searched in the body, headers, footers and footnotes / endnotes.
+
+### Text boxes
+
+[Runnable example](examples/doc_convert_textboxes/run.R).
+
+```r
+# Path input and path output: the source file is not overwritten
+doc_convert_textboxes("template.docx", output = "converted.docx")
+
+# WRite object input: modified in place, like other transformations
+doc <- doc_read("template.docx")
+doc_convert_textboxes(doc, pages = 1, remove_empty_textboxes = TRUE)
+attr(doc, "textboxes")  # converted and skipped counts, plus removed if requested
+doc_save(doc, "converted.docx")
+```
+
+Conversion is deliberately limited to simple, unfilled and unbordered
+DrawingML boxes anchored to an otherwise empty body paragraph, with a zero
+vertical offset. Side-by-side boxes sharing the anchor must not overlap.
+Other text boxes are left unchanged with a warning; this includes complex
+floating page layouts, VML boxes, and boxes in headers, footers or tables.
+Set `remove_empty_textboxes = TRUE` to remove boxes with no text or bookmarks
+before conversion. Boxes containing non-text content are preserved.
+Converting floating content to document flow can change the layout and
+pagination: review the result in Word before using it.
+
+With `pages = NULL` Word is not needed. Specifying `pages` requires Microsoft
+Word and PowerShell on Windows: Word determines the rendered page of each
+anchor from a temporary, read-only copy. Boxes whose page cannot be determined
+are reported and not converted.
 
 #### Missing bookmark or impossible operation
 
@@ -283,7 +321,7 @@ An occurrence cannot span two paragraphs.
 
 ### Document templates
 
-#### `doc_fill()`
+#### `doc_fill()` ([example](examples/doc_fill/run.R))
 
 Fills a template in one go from a named list (or a one-row `data.frame`). For
 each `name = value`: the bookmark `name` is filled if it exists (formatting
@@ -291,7 +329,7 @@ kept) and all the `{{name}}` tags are replaced. A warning lists the names with
 neither bookmark nor tag; the details are in `attr(doc, "fill_report")`.
 Delimiters can be changed with `tags = c("[", "]")`; `NA` gives an empty text.
 
-#### `bkm_conditional()`
+#### `bkm_conditional()` ([example](examples/bkm_conditional/run.R))
 
 `bkm_conditional(doc, "special_clause", client$type == "pro")`: if the
 condition is false, the bookmark and its content are removed. When the bookmark
@@ -299,7 +337,7 @@ covers whole paragraphs or table rows, they disappear completely (no leftover
 empty paragraph; a table without rows is removed). If the condition is true,
 the content is kept.
 
-#### `bkm_repeat()`
+#### `bkm_repeat()` ([example](examples/bkm_repeat/run.R))
 
 The bookmark content is used as a template, duplicated for each row of `data`;
 in each copy, the `{{column}}` tags are replaced by the values of the row.
@@ -319,7 +357,7 @@ doc_read("quote_template.docx") |>
   doc_save("quote_martin.docx")
 ```
 
-#### `doc_mail_merge()`
+#### `doc_mail_merge()` ([example](examples/doc_mail_merge/run.R))
 
 Produces one document per row of a `data.frame` (one column per bookmark or
 tag). `file_name` accepts `{column}` and `{.row}`; `process` is a
@@ -348,9 +386,10 @@ doc_mail_merge("letter_template.docx", clients, "output",
 * **`spelling`**: removes the spelling and grammar error marks;
 * **`comments`**: removes the comments;
 * **`revisions`**: accepts all the tracked changes;
+* **`remove_empty_textboxes`**: removes text boxes with no text or bookmarks;
 * **`all`**: enables every option not explicitly given, e.g.
   `doc_clean(doc, all = TRUE, comments = FALSE)` cleans everything except the
-  comments.
+  comments. Pass `remove_empty_textboxes = FALSE` to keep empty text boxes.
 
 The number of fixes is available in `attr(doc, "cleaning")`.
 

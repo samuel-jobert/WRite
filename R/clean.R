@@ -16,6 +16,8 @@
 #'   deletions are removed, formatting-change records are dropped, paragraphs
 #'   whose mark was deleted are joined to the next one: the result is what
 #'   Word shows once all the changes are accepted).
+#' * `remove_empty_textboxes`: removes text boxes with no text or bookmark.
+#'   Text boxes containing other content are left untouched.
 #' * `all`: enables every option. Options explicitly given as `FALSE`
 #'   stay disabled (`doc_clean(doc, all = TRUE, comments = FALSE)` cleans
 #'   everything except the comments).
@@ -30,6 +32,7 @@
 #' @param spelling Remove the spelling and grammar error marks?
 #' @param comments Remove the comments?
 #' @param revisions Accept the tracked changes (remove the revision marks)?
+#' @param remove_empty_textboxes Remove empty text boxes?
 #' @param all Enable all the options not explicitly given?
 #' @return `doc`, invisibly. The number of corrections is available in the
 #'   `"cleaning"` attribute of the returned value.
@@ -52,21 +55,25 @@
 #' doc2 <- doc_read(write_example("example")) |> doc_clean(merge_runs = FALSE)
 #' attr(doc2, "cleaning")
 #'
-#' # Everything except the comments
-#' doc_clean(doc2, all = TRUE, comments = FALSE)
+#' # Everything except comments and empty text boxes
+#' doc_clean(doc2, all = TRUE, comments = FALSE, remove_empty_textboxes = FALSE)
 #' @export
 doc_clean <- function(doc, bookmark_ids = TRUE, merge_runs = TRUE, spelling = FALSE,
-                      comments = FALSE, revisions = FALSE, all = FALSE) {
+                      comments = FALSE, revisions = FALSE, all = FALSE,
+                      remove_empty_textboxes = FALSE) {
   .check_doc(doc)
   .check_flag(all, "all")
+  .check_flag(remove_empty_textboxes, "remove_empty_textboxes")
   if (all) {
     if (missing(bookmark_ids)) bookmark_ids <- TRUE
     if (missing(merge_runs)) merge_runs <- TRUE
     if (missing(spelling)) spelling <- TRUE
     if (missing(comments)) comments <- TRUE
     if (missing(revisions)) revisions <- TRUE
+    if (missing(remove_empty_textboxes)) remove_empty_textboxes <- TRUE
   }
-  summary <- c(bookmark_ids = 0L, runs_merged = 0L, spelling = 0L, comments = 0L, revisions = 0L)
+  summary <- c(bookmark_ids = 0L, runs_merged = 0L, spelling = 0L, comments = 0L,
+               revisions = 0L, textboxes_removed = 0L)
   if (isTRUE(revisions)) summary[["revisions"]] <- .accept_revisions(doc)
   if (isTRUE(comments)) summary[["comments"]] <- .remove_comments(doc)
   if (isTRUE(spelling)) {
@@ -81,6 +88,7 @@ doc_clean <- function(doc, bookmark_ids = TRUE, merge_runs = TRUE, spelling = FA
     for (p in .content_parts(doc)) summary[["runs_merged"]] <- summary[["runs_merged"]] + .merge_runs(.xml(doc, p))
     doc$runs_merged <- TRUE
   }
+  if (isTRUE(remove_empty_textboxes)) summary[["textboxes_removed"]] <- .remove_empty_textboxes(doc)
   attr(doc, "cleaning") <- summary
   invisible(doc)
 }

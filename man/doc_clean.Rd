@@ -11,7 +11,8 @@ doc_clean(
   spelling = FALSE,
   comments = FALSE,
   revisions = FALSE,
-  all = FALSE
+  all = FALSE,
+  remove_empty_textboxes = FALSE
 )
 }
 \arguments{
@@ -28,6 +29,8 @@ doc_clean(
 \item{revisions}{Accept the tracked changes (remove the revision marks)?}
 
 \item{all}{Enable all the options not explicitly given?}
+
+\item{remove_empty_textboxes}{Remove empty text boxes?}
 }
 \value{
 \code{doc}, invisibly. The number of corrections is available in the
@@ -51,6 +54,8 @@ comments part).
 deletions are removed, formatting-change records are dropped, paragraphs
 whose mark was deleted are joined to the next one: the result is what
 Word shows once all the changes are accepted).
+\item \code{remove_empty_textboxes}: removes text boxes with no text or bookmark.
+Text boxes containing other content are left untouched.
 \item \code{all}: enables every option. Options explicitly given as \code{FALSE}
 stay disabled (\code{doc_clean(doc, all = TRUE, comments = FALSE)} cleans
 everything except the comments).
@@ -83,6 +88,6 @@ attr(doc, "cleaning")   # number of identifiers fixed and runs merged
 doc2 <- doc_read(write_example("example")) |> doc_clean(merge_runs = FALSE)
 attr(doc2, "cleaning")
 
-# Everything except the comments
-doc_clean(doc2, all = TRUE, comments = FALSE)
+# Everything except comments and empty text boxes
+doc_clean(doc2, all = TRUE, comments = FALSE, remove_empty_textboxes = FALSE)
 }
