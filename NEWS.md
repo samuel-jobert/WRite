@@ -1,4 +1,4 @@
-# WRite 0.3.0.9000
+# WRite 0.4.0
 
 * `doc_render_jinja()` evaluates inline Jinja-style expressions and
   paragraph- and table-row-level `if` / `for` blocks with the optional

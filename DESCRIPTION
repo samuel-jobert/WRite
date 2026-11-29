@@ -1,15 +1,15 @@
 Package: WRite
 Type: Package
 Title: Manipulate Word Documents
-Version: 0.3.0.9000
+Version: 0.4.0
 Authors@R: person("Samuel", "JOBERT", email = "samuel.jobert@gmail.com", role = c("aut", "cre"))
 Description: Opens, creates, transforms and saves Word documents (.docx) by
     directly manipulating their XML: bookmark management (deletion, text
     replacement, insertion of formatted text, images, 'flextable' tables or
-    another Word document), text replacement throughout the document, templates
-    (tags, conditional blocks, repeated blocks, mail merge) and cleaning
-    (duplicate bookmark identifiers, merging of runs with identical
-    formatting).
+    another Word document), text replacement throughout the document, template
+    rendering with Jinja-style expressions via 'jinjar', conditional and
+    repeated blocks, mail merge and document cleaning (duplicate bookmark
+    identifiers, merging of runs with identical formatting).
 License: GPL-3
 Encoding: UTF-8
 Language: en

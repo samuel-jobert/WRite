@@ -4,6 +4,7 @@
 ^\.Rproj\.user$
 ^\.vscode$
 ^dev-tools$
+^examples$
 ^GUIDE_CRAN\.md$
 ^cran-comments\.md$
 ^WRite_logo\.png$
