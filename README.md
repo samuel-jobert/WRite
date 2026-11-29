@@ -95,6 +95,7 @@ magrittr pipe.
 | `doc_replace_text(doc, text, replacement, regex, ignore_case, html)` | Replaces one or several texts throughout the document (see below). | [Run](examples/doc_replace_text/run.R) |
 | `doc_replace_text_with_flextable(doc, text, ft)` | Replaces each occurrence of a text with a flextable. | [Run](examples/doc_replace_text_with_flextable/run.R) |
 | `doc_fill(doc, values, tags, bookmarks, warn)` | Fills bookmarks and `{{name}}` tags from a named list. | [Run](examples/doc_fill/run.R) |
+| `doc_render_jinja(doc, data)` | Renders inline Jinja-style expressions using the optional `jinjar` package. | - |
 | `doc_mail_merge(template, data, dir, file_name, process, ...)` | Produces one document per row of a `data.frame`. | [Run](examples/doc_mail_merge/run.R) |
 
 ### Bookmarks
@@ -328,6 +329,38 @@ each `name = value`: the bookmark `name` is filled if it exists (formatting
 kept) and all the `{{name}}` tags are replaced. A warning lists the names with
 neither bookmark nor tag; the details are in `attr(doc, "fill_report")`.
 Delimiters can be changed with `tags = c("[", "]")`; `NA` gives an empty text.
+
+#### `doc_render_jinja()`
+
+`doc_render_jinja()` evaluates expressions with the optional
+[`jinjar`](https://cran.r-project.org/package=jinjar) package. Expressions may
+be split across Word runs within one paragraph; replacement keeps the formatting
+at the start of the expression and leaves surrounding formatting intact.
+Install `jinjar` separately with `install.packages("jinjar")`.
+
+It supports `{% if %}` / `{% elif %}` / `{% else %}` / `{% endif %}` and
+`{% for item in values %}` / `{% else %}` / `{% endfor %}` blocks, plus Jinja
+comments. Paragraph directives must be alone in their paragraph; a block can
+cover consecutive paragraphs in the same Word container, including a table
+cell. Blocks can also govern whole table rows: put each row-level directive in
+its own dedicated row (other cells in that row must be empty). For example, put
+`{% for person in people %}` in one row, the template rows next, and
+`{% endfor %}` in another row. Loops support a single variable iterating a
+direct context value (vector, list or `data.frame`); use `I()` for a one-element
+vector.
+
+Repeated paragraphs and table rows support balanced bookmarks contained within
+that same paragraph or row, and simple DrawingML images. Copies get unique
+bookmark and image drawing identifiers; bookmark names are suffixed for copies
+after the first, and internal hyperlink anchors to those bookmarks are updated
+within each copy. References outside the repeated content continue to target the
+original bookmark. Fields, comments, notes, content controls, legacy images and
+other unsupported objects cause an error before the document is changed.
+
+This is not a drop-in implementation of Python Jinja2: `jinjar` has a
+Jinja-inspired syntax. Some simple pipe filters (such as `{{ name | upper }}`)
+are translated to corresponding `jinjar` functions when available, but macros,
+includes, inheritance and inline control tags are not supported.
 
 #### `bkm_conditional()` ([example](examples/bkm_conditional/run.R))
 

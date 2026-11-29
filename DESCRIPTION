@@ -22,10 +22,11 @@ Imports:
     zip (>= 2.1.0)
 Suggests:
     flextable,
+    jinjar,
     officer,
     testthat (>= 3.0.0)
 URL: https://github.com/samuel-jobert/WRite
 BugReports: https://github.com/samuel-jobert/WRite/issues
 Config/testthat/edition: 3
 Roxygen: list(markdown = TRUE)
-Config/roxygen2/version: 8.0.0
+Config/roxygen2/version: 8.1.1

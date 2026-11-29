@@ -13,7 +13,7 @@
 #'   [bkm_insert_docx()], [bkm_insert_doc()],
 #'   [bkm_insert_flextable()].
 #' * **Text**: [doc_replace_text()], [doc_replace_text_with_flextable()].
-#' * **Templates**: [doc_fill()], [bkm_conditional()], [bkm_repeat()],
+#' * **Templates**: [doc_fill()], [doc_render_jinja()], [bkm_conditional()], [bkm_repeat()],
 #'   [doc_mail_merge()].
 #'
 #' @section Reference semantics:

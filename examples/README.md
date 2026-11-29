@@ -10,9 +10,9 @@ Rscript examples/bkm_repeat/run.R
 The scripts source [`_common.R`](./_common.R), which loads WRite and provides
 paths to the shared Word templates. Generated documents are written to R's
 temporary directory. The examples requiring flextable tables also need the
-optional `flextable` and `officer` packages. Each script includes comments
-explaining the options shown and uses separate document copies when comparing
-alternative behaviors.
+optional `flextable` and `officer` packages; the Jinja example requires
+optional `jinjar`. Each script includes comments explaining the options shown
+and uses separate document copies when comparing alternative behaviors.
 
 ## Documents
 
@@ -33,6 +33,7 @@ alternative behaviors.
 | `doc_replace_text_with_flextable()` | [doc_replace_text_with_flextable](./doc_replace_text_with_flextable/run.R) |
 | `doc_fill()` | [doc_fill](./doc_fill/run.R) |
 | `doc_mail_merge()` | [doc_mail_merge](./doc_mail_merge/run.R) |
+| `doc_render_jinja()` | [doc_render_jinja](./doc_render_jinja/run.R) |
 
 ## Bookmarks
 

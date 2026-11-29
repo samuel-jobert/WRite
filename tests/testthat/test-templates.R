@@ -34,6 +34,248 @@ test_that("doc_fill accepts a one-row data.frame, custom tags and NA", {
   expect_error(doc_fill(doc, list(a = 1), tags = "{{"), "two")
 })
 
+# ---- doc_render_jinja -------------------------------------------------------
+
+test_that("doc_render_jinja evaluates expressions across runs and preserves formatting", {
+  skip_if_not_installed("jinjar")
+  doc <- doc_from_xml(p_xml(
+    r_xml("Hello "),
+    r_xml("{{ na"),
+    r_xml("me | upper }} after", "<w:rPr><w:b/></w:rPr>"),
+    r_xml(": {{ amount + 1 }}")
+  ))
+  doc_render_jinja(doc, list(name = "Ana", amount = 2))
+  expect_equal(paragraph_texts(doc), "Hello ANA after: 3")
+  expect_equal(.count(.xml(doc, doc$main), "count(//w:b)"), 1)
+  expect_equal(attr(doc, "jinja_report")$replacements, c(1L, 1L))
+})
+
+test_that("doc_render_jinja protects rendered values from a second evaluation", {
+  skip_if_not_installed("jinjar")
+  doc <- doc_from_xml(p_xml(r_xml("{{ first }} | {{ first }} | {{ second }}")))
+  doc_render_jinja(doc, list(first = "{{ second }}", second = "done"))
+  expect_equal(paragraph_texts(doc), "{{ second }} | {{ second }} | done")
+  expect_equal(attr(doc, "jinja_report")$replacements, c(2L, 1L))
+})
+
+test_that("doc_render_jinja supports nested paragraph-level if blocks", {
+  skip_if_not_installed("jinjar")
+  doc <- doc_from_xml(paste0(
+    p_xml(r_xml("Before")),
+    p_xml(r_xml("{% if premium %}")),
+    p_xml(r_xml("Premium")),
+    p_xml(r_xml("{% elif staff %}")),
+    p_xml(r_xml("Staff", "<w:rPr><w:b/></w:rPr>")),
+    p_xml(r_xml("{% else %}")),
+    p_xml(r_xml("{% if active %}")),
+    p_xml(r_xml("Active")),
+    p_xml(r_xml("{% else %}")),
+    p_xml(r_xml("Inactive")),
+    p_xml(r_xml("{% endif %}")),
+    p_xml(r_xml("{% endif %}")),
+    p_xml(r_xml("After"))
+  ))
+  doc_render_jinja(doc, list(premium = FALSE, staff = TRUE, active = TRUE))
+  expect_equal(paragraph_texts(doc), c("Before", "Staff", "After"))
+  expect_equal(.count(.xml(doc, doc$main), "count(//w:b)"), 1)
+
+  nested <- doc_from_xml(paste0(
+    p_xml(r_xml("{% if premium %}")),
+    p_xml(r_xml("Premium")),
+    p_xml(r_xml("{% elif staff %}")),
+    p_xml(r_xml("Staff")),
+    p_xml(r_xml("{% else %}")),
+    p_xml(r_xml("{% if active %}")),
+    p_xml(r_xml("Active")),
+    p_xml(r_xml("{% else %}")),
+    p_xml(r_xml("Inactive")),
+    p_xml(r_xml("{% endif %}")),
+    p_xml(r_xml("{% endif %}"))
+  ))
+  doc_render_jinja(nested, list(premium = FALSE, staff = FALSE, active = TRUE))
+  expect_equal(paragraph_texts(nested), "Active")
+})
+
+test_that("doc_render_jinja repeats paragraphs for data-frame rows and supports loop else", {
+  skip_if_not_installed("jinjar")
+  make_doc <- function() doc_from_xml(paste0(
+    p_xml(r_xml("Before")),
+    p_xml(r_xml("{% for item in people %}")),
+    p_xml(r_xml("{% if item.active %}")),
+    p_xml(r_xml("{{ loop.index }}. {{ item.name }}")),
+    p_xml(r_xml("{% endif %}")),
+    p_xml(r_xml("{% else %}")),
+    p_xml(r_xml("No people")),
+    p_xml(r_xml("{% endfor %}")),
+    p_xml(r_xml("After"))
+  ))
+  doc <- make_doc()
+  doc_render_jinja(doc, list(people = data.frame(
+    name = c("Ana", "Bob", "Chloe"), active = c(TRUE, FALSE, TRUE)
+  )))
+  expect_equal(paragraph_texts(doc), c("Before", "1. Ana", "3. Chloe", "After"))
+
+  empty <- make_doc()
+  doc_render_jinja(empty, list(people = data.frame(name = character(), active = logical())))
+  expect_equal(paragraph_texts(empty), c("Before", "No people", "After"))
+})
+
+test_that("Jinja paragraph blocks can render within a table cell", {
+  skip_if_not_installed("jinjar")
+  cell <- paste0(
+    "<w:tc>",
+    p_xml(r_xml("{% if show %}")),
+    p_xml(r_xml("Visible")),
+    p_xml(r_xml("{% endif %}")),
+    "</w:tc>"
+  )
+  doc <- doc_from_xml(paste0("<w:tbl><w:tr>", cell, "</w:tr></w:tbl>", p_xml()))
+  doc_render_jinja(doc, list(show = TRUE))
+  paragraphs <- .find_all(.xml(doc, doc$main), "//w:tc//w:p")
+  expect_equal(vapply(as.list(paragraphs), xml2::xml_text, ""), "Visible")
+})
+
+test_that("Jinja loops accept one-item vectors only when marked as arrays", {
+  skip_if_not_installed("jinjar")
+  make_doc <- function() doc_from_xml(paste0(
+    p_xml(r_xml("{% for item in items %}")),
+    p_xml(r_xml("{{ item }}")),
+    p_xml(r_xml("{% endfor %}"))
+  ))
+  expect_error(doc_render_jinja(make_doc(), list(items = "only")), "scalar")
+  doc <- make_doc()
+  doc_render_jinja(doc, list(items = I("only")))
+  expect_equal(paragraph_texts(doc), "only")
+})
+
+test_that("doc_render_jinja handles comments and reports malformed or unsupported blocks", {
+  skip_if_not_installed("jinjar")
+  doc <- doc_from_xml(p_xml(r_xml("A{# private note #} {{ name }}")))
+  doc_render_jinja(doc, list(name = "Ana"))
+  expect_equal(paragraph_texts(doc), "A Ana")
+
+  doc <- doc_from_xml(p_xml(r_xml("{% if show %}Hello{% endif %}")))
+  expect_error(doc_render_jinja(doc, list(show = TRUE)), "own paragraph")
+  doc <- doc_from_xml(p_xml(r_xml("Hello {{ name")))
+  expect_error(doc_render_jinja(doc, list(name = "Ana")), "Unclosed")
+  expect_error(doc_render_jinja(doc, list(name = "Ana", .x = 1)), "reserved")
+  doc <- doc_from_xml(paste0(p_xml(r_xml("{% if show %}")), p_xml(r_xml("Hello"))))
+  expect_error(doc_render_jinja(doc, list(show = TRUE)), "Unclosed Jinja")
+})
+
+test_that("Jinja paragraph loops remap bookmarks and image drawing identifiers", {
+  skip_if_not_installed("jinjar")
+  drawing <- paste0(
+    '<w:r><w:drawing xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" ',
+    'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ',
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">',
+    '<wp:inline><wp:docPr id="8" name="Image 8"/>',
+    '<a:blip r:embed="rIdImage"/></wp:inline></w:drawing></w:r>'
+  )
+  doc <- doc_from_xml(paste0(
+    p_xml(r_xml("{% for item in items %}")),
+    p_xml(s_xml(4, "record"), r_xml("{{ item }}"),
+          '<w:hyperlink w:anchor="record"><w:r><w:t>link</w:t></w:r></w:hyperlink>',
+          drawing, e_xml(4)),
+    p_xml(r_xml("{% endfor %}"))
+  ))
+  doc_render_jinja(doc, list(items = c("A", "B")))
+  xml <- .xml(doc, doc$main)
+  expect_equal(paragraph_texts(doc), c("Alink", "Blink"))
+  expect_equal(.attr(.find_all(xml, "//w:bookmarkStart"), "w:id"), c("4", "5"))
+  expect_equal(.attr(.find_all(xml, "//w:bookmarkStart"), "w:name"), c("record", "record_1"))
+  expect_equal(.attr(.find_all(xml, "//wp:docPr"), "id"), c("8", "9"))
+  expect_equal(.attr(.find_all(xml, "//a:blip"), "r:embed"), c("rIdImage", "rIdImage"))
+  expect_equal(.attr(.find_all(xml, "//w:hyperlink"), "w:anchor"), c("record", "record_1"))
+})
+
+test_that("Jinja loops repeat table rows and preserve surrounding rows", {
+  skip_if_not_installed("jinjar")
+  cell <- function(content) paste0("<w:tc>", content, "</w:tc>")
+  row <- function(...) paste0("<w:tr>", paste0(..., collapse = ""), "</w:tr>")
+  marker_row <- function(tag) row(cell(p_xml(r_xml(tag))))
+  doc <- doc_from_xml(paste0(
+    "<w:tbl>",
+    row(cell(p_xml(r_xml("Header")))),
+    marker_row("{% for person in people %}"),
+    row(cell(p_xml(r_xml("{{ person.name }}"))),
+        cell(p_xml(s_xml(2, "entry"), r_xml("{{ person.role }}"), e_xml(2)))),
+    marker_row("{% endfor %}"),
+    row(cell(p_xml(r_xml("Footer")))),
+    "</w:tbl>"
+  ))
+  image <- tempfile(fileext = ".png")
+  grDevices::png(image, width = 100, height = 100)
+  graphics::par(mar = c(0, 0, 0, 0))
+  graphics::plot.new()
+  grDevices::dev.off()
+  bkm_insert_image(doc, "entry", image, width = 1, position = "after")
+  doc_render_jinja(doc, list(people = data.frame(
+    name = c("Ana", "Bob"), role = c("writer", "editor")
+  )))
+  xml <- .xml(doc, doc$main)
+  rows <- .find_all(xml, "//w:tbl/w:tr")
+  expect_equal(vapply(as.list(rows), function(tr) {
+    paste(xml2::xml_text(.find_all(tr, ".//w:p")), collapse = "|")
+  }, ""), c("Header", "Ana|writer", "Bob|editor", "Footer"))
+  expect_equal(.attr(.find_all(xml, "//w:bookmarkStart"), "w:name"),
+               c("entry", "entry_1"))
+  rendered <- round_trip(doc)
+  rendered_xml <- .xml(rendered, rendered$main)
+  drawing_ids <- .attr(.find_all(rendered_xml, "//wp:docPr"), "id")
+  expect_equal(length(drawing_ids), 2L)
+  expect_equal(anyDuplicated(drawing_ids), 0L)
+  image_rels <- .attr(.find_all(rendered_xml, "//a:blip"), "r:embed")
+  expect_length(unique(image_rels), 1L)
+  rels <- .rels_df(rendered, rendered$main)
+  image_path <- .absolute_target(rendered$main, rels$target[rels$id == image_rels[1]])
+  expect_true(file.exists(file.path(rendered$dir, image_path)))
+})
+
+test_that("Jinja row-level conditions remove or retain whole table rows", {
+  skip_if_not_installed("jinjar")
+  cell <- function(content) paste0("<w:tc>", content, "</w:tc>")
+  row <- function(content) paste0("<w:tr>", cell(p_xml(r_xml(content))), "</w:tr>")
+  doc <- doc_from_xml(paste0(
+    "<w:tbl>",
+    row("Header"),
+    row("{% if show %}"),
+    row("Visible"),
+    row("{% endif %}"),
+    row("Footer"),
+    "</w:tbl>"
+  ))
+  doc_render_jinja(doc, list(show = FALSE))
+  rows <- .find_all(.xml(doc, doc$main), "//w:tbl/w:tr")
+  expect_equal(vapply(as.list(rows), xml2::xml_text, ""), c("Header", "Footer"))
+})
+
+test_that("Jinja loops reject unsupported objects before changing the document", {
+  skip_if_not_installed("jinjar")
+  doc <- doc_from_xml(paste0(
+    p_xml(r_xml("{% for item in items %}")),
+    p_xml('<w:fldSimple w:instr="PAGE"><w:r><w:t>1</w:t></w:r></w:fldSimple>'),
+    p_xml(r_xml("{% endfor %}"))
+  ))
+  before <- body_xml(doc)
+  expect_error(doc_render_jinja(doc, list(items = c("A", "B"))), "unsupported objects")
+  expect_identical(body_xml(doc), before)
+})
+
+test_that("Jinja row directives must occupy dedicated rows", {
+  skip_if_not_installed("jinjar")
+  doc <- doc_from_xml(paste0(
+    "<w:tbl><w:tr><w:tc>",
+    p_xml(r_xml("{% for item in items %}")),
+    p_xml(r_xml("Not a marker row")),
+    "</w:tc></w:tr></w:tbl>"
+  ))
+  before <- body_xml(doc)
+  expect_error(doc_render_jinja(doc, list(items = c("A", "B"))),
+               "dedicated table row|Unclosed Jinja")
+  expect_identical(body_xml(doc), before)
+})
+
 # ---- bkm_conditional ---------------------------------------------------------
 
 test_that("bkm_conditional removes whole paragraphs without leaving a gap", {

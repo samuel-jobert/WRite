@@ -21,7 +21,7 @@ directly editing their XML, without Word.
 \code{\link[=bkm_insert_docx]{bkm_insert_docx()}}, \code{\link[=bkm_insert_doc]{bkm_insert_doc()}},
 \code{\link[=bkm_insert_flextable]{bkm_insert_flextable()}}.
 \item \strong{Text}: \code{\link[=doc_replace_text]{doc_replace_text()}}, \code{\link[=doc_replace_text_with_flextable]{doc_replace_text_with_flextable()}}.
-\item \strong{Templates}: \code{\link[=doc_fill]{doc_fill()}}, \code{\link[=bkm_conditional]{bkm_conditional()}}, \code{\link[=bkm_repeat]{bkm_repeat()}},
+\item \strong{Templates}: \code{\link[=doc_fill]{doc_fill()}}, \code{\link[=doc_render_jinja]{doc_render_jinja()}}, \code{\link[=bkm_conditional]{bkm_conditional()}}, \code{\link[=bkm_repeat]{bkm_repeat()}},
 \code{\link[=doc_mail_merge]{doc_mail_merge()}}.
 }
 }

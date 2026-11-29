@@ -1,5 +1,10 @@
 # WRite 0.3.0.9000
 
+* `doc_render_jinja()` evaluates inline Jinja-style expressions and
+  paragraph- and table-row-level `if` / `for` blocks with the optional
+  `jinjar` package, preserving surrounding Word run formatting. Repeated
+  paragraphs and rows can contain balanced bookmarks and simple images, with
+  their identifiers remapped safely.
 * `bkm_delete()` can delete blocks between two bookmarks with `to_name`,
   preserving their boundary paragraphs unless `include_bounds = TRUE`.
 * `bkm_insert_doc()`, `bkm_insert_docx()` and `bkm_insert_flextable()` support
