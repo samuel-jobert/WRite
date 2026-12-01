@@ -34,6 +34,47 @@
   result
 }
 
+.bkm_occurrences_all <- function(doc, names) {
+  names <- unique(names)
+  if (length(names) == 1L) {
+    result <- list(tryCatch(.bkm_occurrences(doc, names), error = function(condition) conditionMessage(condition)))
+    names(result) <- names
+    return(result)
+  }
+  result <- vector("list", length(names))
+  names(result) <- names
+  for (part in .content_parts(doc)) {
+    xml <- .xml(doc, part)
+    markers <- .find_all(xml, "//w:bookmarkStart | //w:bookmarkEnd")
+    is_start <- .name(markers) == "w:bookmarkStart"
+    ids <- .attr(markers, "w:id")
+    marker_names <- .attr(markers, "w:name")
+    starts <- which(is_start & marker_names %in% names)
+    if (length(starts) == 0L) next
+    ends <- which(!is_start)
+    ends_by_id <- split(ends, ids[ends])
+    for (index in starts) {
+      name <- marker_names[index]
+      if (is.character(result[[name]])) next
+      candidates <- if (is.na(ids[index])) integer() else ends_by_id[[ids[index]]]
+      end <- candidates[candidates > index][1L]
+      if (length(end) == 0L || is.na(end)) {
+        result[[name]] <- sprintf("The end of bookmark '%s' was not found (corrupted document?).", name)
+        next
+      }
+      matches <- result[[name]]
+      matches[[length(matches) + 1L]] <- list(
+        part = part, xml = xml, start = markers[[index]], end = markers[[end]], id = ids[index]
+      )
+      result[[name]] <- matches
+    }
+  }
+  for (name in names) {
+    if (length(result[[name]]) == 0L) result[[name]] <- sprintf("Bookmark '%s' not found.", name)
+  }
+  result
+}
+
 # Locates several bookmarks with one search per part (same rules as .bkm_find()).
 # Returns a named list: a bookmark as in .bkm_find(), or the error message.
 .bkm_find_all <- function(doc, names) {
@@ -438,9 +479,14 @@ bkm_delete <- function(doc, name = NULL, delete_content = TRUE, delete_bookmark 
     stop("`name` must be a bookmark name (or a vector of names).", call. = FALSE)
   }
   if (all_occurrences) {
+    found <- .bkm_occurrences_all(doc, name)
     for (bookmark_name in unique(name)) {
       .bkm_guard({
-        matches <- .bkm_occurrences(doc, bookmark_name)
+        matches <- found[[bookmark_name]]
+        if (is.character(matches)) stop(matches, call. = FALSE)
+        if (!any(vapply(matches, function(bookmark) {
+          .attached(bookmark$start) && .attached(bookmark$end)
+        }, logical(1)))) stop(sprintf("Bookmark '%s' not found.", bookmark_name), call. = FALSE)
         for (bookmark in matches) {
           if (.attached(bookmark$start) && .attached(bookmark$end)) {
             .delete_one(bookmark, delete_content, delete_bookmark, delete_paragraph, delete_row)
@@ -683,9 +729,14 @@ bkm_replace_text <- function(doc, name, text, keep_bookmark = TRUE, html = FALSE
       stop("`text` must be a string or a vector of the same length as `name`.", call. = FALSE)
     }
     values <- if (length(name) == 1L) list(text) else as.list(rep_len(text, length(name)))
+    found <- .bkm_occurrences_all(doc, name)
     for (index in seq_along(name)) {
       .bkm_guard({
-        matches <- .bkm_occurrences(doc, name[index])
+        matches <- found[[name[index]]]
+        if (is.character(matches)) stop(matches, call. = FALSE)
+        if (!any(vapply(matches, function(bookmark) {
+          .attached(bookmark$start) && .attached(bookmark$end)
+        }, logical(1)))) stop(sprintf("Bookmark '%s' not found.", name[index]), call. = FALSE)
         for (bookmark in matches) {
           if (.attached(bookmark$start) && .attached(bookmark$end)) {
             .replace_bkm_text(bookmark, values[[index]], keep_bookmark, html, st)

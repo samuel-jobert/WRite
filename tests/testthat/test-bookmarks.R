@@ -114,6 +114,118 @@ test_that("all_occurrences updates and removes duplicate named bookmarks", {
   expect_equal(nrow(bkm_list(doc)), 0L)
 })
 
+test_that("grouped all_occurrences scans each part once instead of searching each name", {
+  doc <- doc_from_xml(paste0(
+    p_xml(s_xml(1, "a"), r_xml("A"), e_xml(1)),
+    p_xml(s_xml(2, "b"), r_xml("B"), e_xml(2)),
+    p_xml(s_xml(3, "a"), r_xml("Copy"), e_xml(3))))
+  parts <- .content_parts(doc)
+  scans <- 0L
+  searches <- 0L
+  original <- .find_all
+  local_mocked_bindings(.find_all = function(node, xpath) {
+    if (identical(xpath, "//w:bookmarkStart | //w:bookmarkEnd")) scans <<- scans + 1L
+    if (startsWith(xpath, "//w:bookmarkStart[@w:name=")) searches <<- searches + 1L
+    original(node, xpath)
+  })
+  bkm_replace_text(doc, c("a", "b"), c("New A", "New B"), all_occurrences = TRUE)
+  expect_equal(scans, length(parts))
+  expect_equal(searches, 0L)
+  expect_equal(bkm_list(doc)$text, c("New A", "New B", "New A"))
+  scans <- 0L
+  bkm_delete(doc, c("a", "b"), all_occurrences = TRUE)
+  expect_equal(scans, length(parts))
+  expect_equal(searches, 0L)
+  expect_equal(nrow(bkm_list(doc)), 0L)
+})
+
+test_that("grouped all_occurrences preserves sequential results and warning order", {
+  make <- function() doc_from_xml(paste0(
+    p_xml(s_xml(1, "a"), r_xml("A", "<w:rPr><w:b/></w:rPr>"), e_xml(1),
+          r_xml(" and "), s_xml(2, "b"), r_xml("B"), e_xml(2)),
+    p_xml(s_xml(3, "outer"), r_xml("X"), s_xml(4, "inner"), r_xml("Y"), e_xml(4), e_xml(3)),
+    p_xml(s_xml(5, "copy"), r_xml("Modern"), e_xml(5)),
+    p_xml(s_xml(6, "copy"), r_xml("Fallback"), e_xml(6))))
+  collect_warnings <- function(expression) {
+    warnings <- character()
+    withCallingHandlers(expression, warning = function(condition) {
+      warnings <<- c(warnings, conditionMessage(condition))
+      invokeRestart("muffleWarning")
+    })
+    warnings
+  }
+  requested <- c("inner", "outer", "a", "copy", "missing", "b", "a")
+  values <- paste0("Text ", seq_along(requested))
+  for (keep in c(TRUE, FALSE)) {
+    grouped <- make()
+    sequential <- make()
+    grouped_warnings <- collect_warnings(
+      bkm_replace_text(grouped, requested, values, keep_bookmark = keep, all_occurrences = TRUE))
+    sequential_warnings <- collect_warnings(for (index in seq_along(requested)) {
+      bkm_replace_text(sequential, requested[index], values[index], keep_bookmark = keep, all_occurrences = TRUE)
+    })
+    expect_identical(body_xml(grouped), body_xml(sequential))
+    expect_equal(bkm_list(grouped), bkm_list(sequential))
+    expect_equal(grouped_warnings, sequential_warnings)
+  }
+  for (paragraphs in c(TRUE, FALSE)) {
+    grouped <- make()
+    sequential <- make()
+    grouped_warnings <- collect_warnings(
+      bkm_delete(grouped, requested, delete_paragraph = paragraphs, all_occurrences = TRUE))
+    sequential_warnings <- collect_warnings(for (name in unique(requested)) {
+      bkm_delete(sequential, name, delete_paragraph = paragraphs, all_occurrences = TRUE)
+    })
+    expect_identical(body_xml(grouped), body_xml(sequential))
+    expect_equal(bkm_list(grouped), bkm_list(sequential))
+    expect_equal(grouped_warnings, sequential_warnings)
+  }
+})
+
+test_that("grouped all_occurrences warns for names removed with a preceding table row", {
+  doc <- doc_from_xml(paste0(
+    "<w:tbl><w:tr><w:tc>", p_xml(s_xml(1, "a"), r_xml("A"), e_xml(1)),
+    "</w:tc><w:tc>", p_xml(s_xml(2, "b"), r_xml("B"), e_xml(2)),
+    "</w:tc></w:tr><w:tr><w:tc>", p_xml(s_xml(3, "c"), r_xml("C"), e_xml(3)),
+    "</w:tc></w:tr></w:tbl>"))
+  expect_warning(bkm_delete(doc, c("a", "b", "c"), delete_row = TRUE, all_occurrences = TRUE),
+                 "Bookmark 'b' not found")
+  expect_equal(nrow(bkm_list(doc)), 0L)
+  expect_equal(.count(.xml(doc, doc$main), "count(//w:tbl)"), 0)
+})
+
+test_that("grouped all_occurrences rejects a malformed name without partially changing its copies", {
+  doc <- doc_from_xml(paste0(
+    p_xml(s_xml(1, "a"), r_xml("Complete copy"), e_xml(1)),
+    p_xml(s_xml(2, "b"), r_xml("Valid"), e_xml(2)),
+    p_xml(s_xml(3, "a"), r_xml("Missing end"))))
+  expect_warning(bkm_replace_text(doc, c("a", "b"), c("Ignored", "Updated"), all_occurrences = TRUE),
+                 "end of bookmark 'a'")
+  expect_equal(bkm_list(doc)$text[1:2], c("Complete copy", "Updated"))
+  expect_warning(bkm_delete(doc, c("a", "b"), all_occurrences = TRUE), "end of bookmark 'a'")
+  expect_equal(doc_text(doc), c("Complete copy", "Missing end"))
+})
+
+test_that("grouped all_occurrences pairs identifiers separately in body and footer", {
+  doc <- doc_read(word_path("example.docx"))
+  doc_add_paragraph(doc, "Body A", bookmark = "shared_a")
+  doc_add_paragraph(doc, "Body B", bookmark = "shared_b")
+  footer <- setdiff(.content_parts(doc, notes = FALSE), doc$main)[1]
+  for (name in c("shared_a", "shared_b")) {
+    bookmark <- .bkm_find(doc, name)
+    paragraph <- .add(xml2::xml_root(.xml(doc, footer)), "w:p")
+    .add(paragraph, "w:bookmarkStart", "w:id" = bookmark$id, "w:name" = name)
+    xml2::xml_set_text(.add(.add(paragraph, "w:r"), "w:t"), "Footer")
+    .add(paragraph, "w:bookmarkEnd", "w:id" = bookmark$id)
+  }
+  bkm_replace_text(doc, c("shared_a", "shared_b"), c("Updated A", "Updated B"), all_occurrences = TRUE)
+  marks <- bkm_list(round_trip(doc))
+  expect_equal(marks$text[marks$name == "shared_a"], rep("Updated A", 2))
+  expect_equal(marks$text[marks$name == "shared_b"], rep("Updated B", 2))
+  bkm_delete(doc, c("shared_a", "shared_b"), all_occurrences = TRUE)
+  expect_false(any(c("shared_a", "shared_b") %in% bkm_list(doc)$name))
+})
+
 test_that("bkm_delete with content keeps the end of a preceding bookmark", {
   doc <- doc_from_xml(p_xml(s_xml(1, "b"), r_xml("XX"), s_xml(2, "a"), e_xml(1), r_xml("YY"), e_xml(2), r_xml("ZZ")))
   bkm_delete(doc, "a", delete_content = TRUE, delete_bookmark = TRUE, delete_paragraph = FALSE)

@@ -13,6 +13,10 @@
 * `bkm_replace_text()` and `bkm_delete()` can process all occurrences of a
   bookmark name with `all_occurrences = TRUE`, including the compatibility
   copies of Word text boxes.
+* Performance: grouped `bkm_replace_text()` and `bkm_delete()` calls with
+  `all_occurrences = TRUE` locate all requested names and pair their markers
+  with one XML scan per content part, instead of searching separately for
+  each name. Processing order is preserved and no index is cached between calls.
 * Block deletion no longer removes bookmark markers that have already been
   moved out of the deleted content to preserve their bookmark.
 
